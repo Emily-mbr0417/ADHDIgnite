@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>점화 IGNITE</title>
+<meta name="description" content="할 일을 2분짜리 행동으로 쪼개고 3분만 시동을 거는 착수 보조 앱">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14191e" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="점화">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE everyday, calm and non-judgmental; one thing at a time
+   IDEA a car's ignition: one key card, one start button, a fuel gauge of the next three hours
+   PICTURE the single focus card under a full-width time-horizon gauge; full-screen ring timer when started
+   COLOUR white ground, slate ink, teal #2A9D8F lead, amber #E9C46A and coral #E76F51 for time pressure; timer in slate #1E242B
+   TYPE IBM Plex Sans KR throughout, 700 for the action text
+   LAYOUT one centred phone column (max 520px) on every width: bar, horizon, card, start, stuck, dump */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14191e);--ink:light-dark(#1e242b,#eef1f3);--mut:light-dark(#5d6873,#9aa6b1);--line:light-dark(#e3e7ea,#2b333b);--surf:light-dark(#f3f6f7,#1c232a);--teal:#2A9D8F;--tealD:light-dark(#1f7a6f,#5cc3b6);--amb:#E9C46A;--cor:#E76F51;--slate:#1E242B}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px;border-radius:12px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+input,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+.app{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.tools{display:flex;gap:8px}
+.gear{width:44px;padding:0;justify-content:center}
+.gear svg{width:20px;height:20px}
+.note{font-size:14px;color:var(--mut);margin:8px 0 0}
+.note a{color:var(--tealD)}
+.ok{color:var(--tealD);font-weight:600}
+.bad{color:var(--cor);font-weight:600}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.chip{background:var(--surf);padding:0 14px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:8px}
+.cnt{background:var(--ink);color:var(--bg);border-radius:99px;padding:0 8px;font-size:13px;line-height:20px}
+.en{display:inline-flex;gap:3px;align-items:flex-end}.en i{width:7px;border-radius:2px;background:var(--line)}.en i.on{background:var(--teal)}
+.hz{margin:14px -16px 0;padding:14px 16px 12px;background:var(--surf);cursor:pointer;text-align:left;width:calc(100% + 32px);border-radius:0;display:block}
+.hzh{display:flex;justify-content:space-between;font-size:14px;color:var(--mut);margin-bottom:8px}
+.hzh b{color:var(--ink);font-weight:600}
+.bar{display:flex;height:34px;border-radius:9px;overflow:hidden;background:var(--line)}
+.bar>div{height:100%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;transition:width .6s,background-color 2s}
+.seg-free{background:var(--teal);color:#fff}
+.seg-prep{background:repeating-linear-gradient(135deg,#8a96a1 0 6px,#7b8792 6px 12px);color:#fff}
+.seg-tr{background:#56616b;color:#fff}
+.seg-ap{background:var(--slate);color:#fff}
+:root[data-theme=dark] .seg-ap,.dk .seg-ap{background:#000}
+.hzf{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:6px;color:var(--mut)}
+.hzf b{white-space:nowrap}
+.warn{color:var(--ink);font-weight:600}
+main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:22px 0 10px}
+.proj{font-size:14px;color:var(--mut);display:flex;justify-content:space-between;gap:8px;margin-bottom:8px}
+.proj b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dots{display:flex;gap:5px;flex:none;align-items:center}.dots i{width:18px;height:5px;border-radius:3px;background:var(--line)}.dots i.d{background:var(--teal)}.dots i.c{background:var(--ink)}
+.card{position:relative;border:2px solid var(--ink);border-radius:22px;padding:22px 22px 18px;background:var(--bg);touch-action:pan-y;user-select:none;box-shadow:0 6px 0 var(--ink);transition:transform .25s}
+.card.drag{transition:none}
+.card .act{font-size:clamp(21px,5.4vw,25px);line-height:1.38;font-weight:700;letter-spacing:-.01em;margin:6px 0 16px;text-wrap:pretty}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+.done{background:var(--surf);font-weight:600;font-size:14px;padding:0 14px;color:var(--ink)}
+.badge{display:inline-block;font-size:13px;font-weight:600;background:var(--amb);color:#1e242b;border-radius:99px;padding:2px 10px}
+.hint{font-size:13px;color:var(--mut);text-align:center;margin-top:12px}
+.enter{animation:up .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.go{width:100%;min-height:64px;margin-top:22px;background:var(--cor);color:#fff;font-size:19px;font-weight:700;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:10px}
+.go:active{transform:translateY(2px)}
+.stuck{display:block;margin:8px auto 0;color:var(--mut);font-weight:500;padding:0 16px;text-decoration:underline;text-underline-offset:4px}
+.empty{text-align:center}
+.empty h2{font-size:28px;line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
+.dump{display:flex;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.dump input{flex:1}
+.ib{width:48px;flex:none;background:var(--surf);display:grid;place-items:center}
+.ib.rec{background:var(--cor);color:#fff}
+.ib svg{width:20px;height:20px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:90vw;z-index:50}
+.toast.on{opacity:1}
+/* sheets and modals */
+.ov{position:fixed;inset:0;background:rgba(14,18,22,.5);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.ov.on{display:flex}
+.sh{background:var(--bg);width:100%;max-width:520px;max-height:92%;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px max(24px,calc(env(safe-area-inset-bottom) + 12px))}
+.sh h3{font-size:22px;margin:0 0 4px;letter-spacing:-.01em;line-height:1.25}
+.sh p.sub{color:var(--mut);margin:0 0 14px;font-size:15px}
+.opt{display:block;width:100%;text-align:left;border:1.5px solid var(--line);padding:12px 14px;margin-top:8px;font-weight:600}
+.opt small{display:block;font-weight:400;color:var(--mut);font-size:14px}
+.opt:hover{border-color:var(--teal)}
+.say{background:var(--surf);border-radius:14px;padding:14px;margin:10px 0 14px;font-size:16px}
+.row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.row>*{flex:1 1 140px}
+.pri{background:var(--teal);color:#fff;font-weight:600;padding:0 16px}
+.sec{background:var(--surf);font-weight:600;padding:0 16px}
+.ck{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:16px}
+.ck input{width:22px;height:22px;flex:none;accent-color:var(--teal)}
+.vl{list-style:none;margin:8px 0 0;padding:0}
+.vl li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.vl li span{flex:1;overflow-wrap:anywhere}
+.vl li small{color:var(--mut);font-size:13px;white-space:nowrap}
+.vl button{padding:0 10px;font-size:14px;font-weight:600;background:var(--surf);flex:none}
+.lbl{font-size:14px;color:var(--mut);margin:14px 0 4px;display:block}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-top:6px}
+.stat b{color:var(--ink);font-size:18px;margin-right:2px}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-3px}
+@keyframes sp{to{transform:rotate(360deg)}}
+/* timer */
+.tm{position:fixed;inset:0;background:var(--slate);color:#eef1f3;z-index:30;display:none;flex-direction:column;align-items:center;padding:max(20px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom));overflow:auto}
+.tm.on{display:flex}
+.tm .st{font-size:15px;color:#aeb8c1;text-align:center;max-width:440px;margin-top:6px}
+.tm .now{font-size:19px;font-weight:600;text-align:center;max-width:440px;line-height:1.4;margin-top:8px}
+.ring{position:relative;width:min(72vw,300px);aspect-ratio:1;margin:22px 0 10px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .num{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:clamp(44px,14vw,64px);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}
+.ring .num small{display:block;font-size:14px;font-weight:500;color:#aeb8c1;letter-spacing:0;margin-top:6px}
+.tm .cap{font-size:16px;text-align:center;max-width:380px;color:#d5dbe0}
+.tm .row{width:100%;max-width:440px}
+.tm .sec{background:#2d363f;color:#eef1f3}
+.tm .pri{background:var(--teal)}
+.tm .hot{background:var(--cor);color:#fff;font-weight:700}
+.ms{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.ms span{background:#2d363f;border-radius:99px;padding:2px 10px;font-size:13px}
+.ms span.on{background:var(--amb);color:#1e242b;font-weight:600}
+.demo{margin-top:auto;padding-top:16px;font-size:13px;color:#8d99a4;display:flex;gap:8px;align-items:center}
+.demo input{width:20px;height:20px}
+.anchor{position:absolute;inset:0;background:rgba(30,36,43,.94);display:none;align-items:center;justify-content:center;padding:18px}
+.anchor.on{display:flex}
+.anchor>div{max-width:440px;width:100%}
+.anchor h3{font-size:24px;margin:0 0 8px;line-height:1.25}
+.anchor input{background:#2d363f;color:#fff;border-color:#45505a}
+.reward h2{font-size:30px;line-height:1.15;text-align:center;letter-spacing:-.02em;margin:0}
+.spark{width:120px;height:120px}
+@media (prefers-reduced-motion:reduce){.enter{animation:none}.card,.bar>div{transition:none}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="top">
+    <button class="chip" id="vBtn" aria-label="보관함 열기">보관함 <span class="cnt" id="vCnt">0</span></button>
+    <div class="tools">
+      <button class="chip" id="eBtn" aria-label="에너지 수준 바꾸기">에너지 <span class="en" id="en"><i style="height:8px"></i><i style="height:12px"></i><i style="height:16px"></i></span></button>
+      <button class="chip gear" id="sBtn" aria-label="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+    </div>
+  </div>
+  <button class="hz" id="hz" aria-label="일정 편집">
+    <div class="hzh"><span>앞으로 3시간 <b id="hzR"></b></span><span id="hzE">일정 편집</span></div>
+    <div class="bar" id="bar"></div>
+    <div class="hzf"><span>지금 <b id="hzN"></b></span><span id="hzW"></span></div>
+  </button>
+  <main id="main"></main>
+  <form class="dump" id="dump">
+    <input id="dIn" placeholder="딴생각 버리기: 떠오른 생각 적고 잊기" autocomplete="off" enterkeyhint="send" aria-label="딴생각 입력">
+    <button class="ib" aria-label="보관함에 넣기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+  </form>
+</div>
+
+<div class="ov" id="ov"><div class="sh" id="sh" role="dialog" aria-modal="true"></div></div>
+
+<div class="tm" id="tm" role="dialog" aria-modal="true" aria-label="점화 타이머">
+  <div class="now" id="tNow"></div>
+  <div class="st" id="tSt"></div>
+  <div class="ring" id="ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" fill="none" stroke="#2d363f" stroke-width="14"/><circle id="arc" cx="100" cy="100" r="88" fill="none" stroke="#E76F51" stroke-width="14" stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="0"/></svg><div class="num" id="tNum"></div></div>
+  <div class="cap" id="tCap"></div>
+  <div class="ms" id="ms"></div>
+  <div class="row" id="tBtns"></div>
+  <label class="demo"><input type="checkbox" id="fast"> 시연용 30배속</label>
+  <div class="anchor" id="anc"><div>
+    <h3>90분째 초집중 중이에요</h3>
+    <p class="cap" style="text-align:left">지금 멈추면 흐름이 끊길까 봐 불안하죠? 다음에 할 첫 문장만 적어두면 뇌가 안심하고 쉴 수 있어요.</p>
+    <input id="ancIn" placeholder="예: 2번째 문단에 통계 수치 찾아서 넣기" aria-label="다음에 할 첫 행동">
+    <div class="row"><button class="pri" id="ancGo">5분 물 마시기 타이머 시작</button><button class="sec" id="ancNo">30분만 더</button></div>
+  </div></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const KEY='ignite.v1';
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+
+function sampleState(){
+  const t=new Date(Date.now()+125*60000);t.setMinutes(Math.ceil(t.getMinutes()/10)*10,0,0);
+  return{day:today(),energy:2,alpha:1.2,
+    task:{id:uid(),title:'자소서 1번 문항 초안 쓰기',quality:false,vaulted:0,anchor:'',steps:[
+      {t:'노트북을 열고 새 문서를 만든 뒤 파일 이름을 "자소서_초안"으로 저장하기',s:90,done:false},
+      {t:'채용 공고 페이지를 열어 1번 문항을 복사해 문서 맨 위에 붙여넣기',s:60,done:false},
+      {t:'문항 아래에 떠오르는 경험 3개를 한 줄씩 키워드로만 적기',s:150,done:false},
+      {t:'그중 하나를 골라 첫 문장을 아무렇게나 한 줄 적기',s:120,done:false}]},
+    vault:[{id:uid(),kind:'thought',text:'택배 반품 신청하기',at:Date.now()-3600e3},{id:uid(),kind:'thought',text:'엄마 생일 선물 뭐하지',at:Date.now()-1800e3},
+      {id:uid(),kind:'task',title:'건강보험 서류 출력',steps:[],vaulted:1,at:Date.now()-86400e3}],
+    event:{title:'치과',time:hm(t),transit:30,prep:20,dur:40,sample:true},
+    logs:[]};
+}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.vault)S=sampleState();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const log=(type,reason)=>{S.logs.push({type,reason:reason||null,at:Date.now()});if(S.logs.length>500)S.logs.shift();save()};
+let checkinDue=false;
+// midnight reset: unfinished task moves to the vault without judgement
+if(S.day!==today()){
+  if(S.task){S.task.vaulted=(S.task.vaulted||0)+1;S.vault.unshift({id:uid(),kind:'task',title:S.task.title,steps:S.task.steps,anchor:S.task.anchor,vaulted:S.task.vaulted,at:Date.now()});S.task=null}
+  S.day=today();S.event=null;save();checkinDue=true;
+}
+
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
+
+/* ---------- AI friction splitter (Claude API, key stays on this device) ---------- */
+const KEYK='ignite.apikey',SDK_URL='https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.13.0/+esm',MODEL='claude-opus-5-5';
+const getKey=()=>{try{return localStorage.getItem(KEYK)||''}catch(e){return''}};
+const setKey=k=>{try{k?localStorage.setItem(KEYK,k):localStorage.removeItem(KEYK)}catch(e){}};
+let Anthropic=null;
+async function askClaude(system,prompt){
+  if(!Anthropic)Anthropic=(await import(SDK_URL)).default;
+  const client=new Anthropic({apiKey:getKey(),dangerouslyAllowBrowser:true});
+  const r=await client.messages.create({model:MODEL,max_tokens:8000,system,output_config:{effort:'low'},messages:[{role:'user',content:prompt}]});
+  if(r.stop_reason==='refusal')throw new Error('refusal');
+  return r.content.filter(b=>b.type==='text').map(b=>b.text).join('');
+}
+function aiError(e){
+  if(Anthropic&&e instanceof Anthropic.AuthenticationError)return'API 키가 맞지 않아요. 설정에서 확인해 주세요';
+  if(Anthropic&&e instanceof Anthropic.PermissionDeniedError)return'이 키로는 쓸 수 없어요. 결제/권한을 확인해 주세요';
+  if(Anthropic&&e instanceof Anthropic.RateLimitError)return'요청이 많아요. 잠시 뒤 다시 해 주세요';
+  if(Anthropic&&e instanceof Anthropic.APIConnectionError)return'인터넷 연결을 확인해 주세요';
+  if(Anthropic&&e instanceof Anthropic.APIError)return'AI 오류('+(e.status||'?')+')';
+  if(!navigator.onLine)return'오프라인이라 기본 템플릿을 썼어요';
+  return'AI를 불러오지 못했어요';
+}
+const SYS=`당신은 성인 ADHD 환자의 실행기능을 돕는 인지행동치료(CBT) 전문 코치입니다.
+사용자가 입력한 추상적이고 부담스러운 할 일을 분석하여, 시작 직전의 '모호함'과 '예상 불쾌감'을 없애는 3~5개의 마이크로 스텝으로 분해하세요.
+[엄격한 규칙]
+1. Step 1은 반드시 60초 이내에 끝나는 가장 단순한 물리적 행동.
+2. '정리하다','공부하다','기획하다','준비하다','생각하다' 같은 추상 동사 금지.
+3. 눈으로 관찰 가능한 물리적 동사('열다','집어 들다','적다','버리다','클릭하다','앉다')만 사용.
+4. 각 단계는 30~180초.
+5. 한국어, 각 action_text는 45자 이내.
+6. 출력은 JSON 하나만: {"original_task":string,"estimated_energy_level":1-3,"encouragement_msg":string,"micro_steps":[{"step_order":int,"action_text":string,"duration_seconds":int,"is_physical_trigger":bool}]}`;
+function parseJSON(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');return JSON.parse(txt.slice(a,b+1))}
+function localSplit(task){
+  const k=[[/청소|빨래|정리|설거지|방/,['자리에서 일어나 바닥의 물건 3개만 집어 들기','집어 든 물건을 제자리나 바구니에 넣기','책상 위 빈 컵과 쓰레기를 한 손에 들고 방 밖으로 나가기','타이머를 2분 맞추고 눈앞 한 칸만 닦기']],
+    [/쓰기|자소서|보고서|글|과제|레포트|논문|기획서/,['노트북을 열고 새 문서를 만들어 저장하기','문서 맨 위에 제목을 한 줄 적기','떠오르는 단어 5개를 아무 순서로 적기','그중 하나로 첫 문장을 대충 한 줄 적기']],
+    [/공부|시험|읽기|책|강의/,['책이나 강의 화면을 열어 오늘 볼 첫 페이지 펴기','첫 문단 소제목을 소리 내어 읽기','형광펜을 집어 들고 한 문장에 줄 긋기','공책에 방금 읽은 단어 3개 적기']],
+    [/메일|연락|전화|문자|답장|신청|예약/,['휴대폰이나 메일 앱을 열어 받는 사람 이름 입력하기','첫 줄에 인사 한 문장만 적기','용건을 한 문장으로 적기','보내기 버튼 누르기']]];
+  const m=k.find(([r])=>r.test(task));
+  const steps=m?m[1]:['할 일과 관련된 물건이나 파일 하나를 손에 집거나 열기','그 앞에 앉아 화면이나 물건을 10초 바라보기','가장 쉬워 보이는 부분 하나를 골라 손가락으로 가리키기','그 부분을 2분 동안만 손대기'];
+  return steps.map((t,i)=>({t,s:i?90:45,done:false}));
+}
+async function split(task,extra){
+  let err='';
+  if(getKey()){
+    try{
+      const txt=await askClaude(SYS,`사용자 에너지 수준: ${S.energy}/3 (낮을수록 더 작고 쉬운 단계)${extra?'\n추가 지시: '+extra:''}\n할 일: ${task}`);
+      const j=parseJSON(txt);
+      const steps=(j.micro_steps||[]).filter(x=>x&&x.action_text).slice(0,5).map(x=>({t:String(x.action_text),s:Math.max(30,Math.min(180,+x.duration_seconds||90)),done:false}));
+      if(steps.length)return{steps,msg:j.encouragement_msg?String(j.encouragement_msg):'',ai:true};
+      err='AI 답을 읽지 못했어요';
+    }catch(e){err=aiError(e)}
+  }
+  return{steps:localSplit(task),msg:err?err+' · 기본 템플릿으로 쪼갰어요':'',ai:false};
+}
+
+/* ---------- render: horizon ---------- */
+function eventTimes(){
+  const e=S.event;if(!e||!e.time)return null;
+  const [h,m]=e.time.split(':').map(Number);const st=new Date();st.setHours(h,m,0,0);
+  const tr=Math.round(e.transit*S.alpha);
+  const prepAt=new Date(st-(tr+e.prep)*60000);
+  return{st,end:new Date(+st+e.dur*60000),prepAt,trAt:new Date(st-tr*60000),tr};
+}
+function drawHz(){
+  const now=new Date(),end=new Date(+now+3*3600e3),W=3*3600e3,pct=a=>Math.max(0,Math.min(100,(a-now)/W*100));
+  $('#hzN').textContent=hm(now);$('#hzR').textContent=`(${hm(now)}~${hm(end)})`;
+  const T=eventTimes(),bar=$('#bar');
+  if(!T||T.end<now||T.prepAt>end){
+    bar.innerHTML='<div class="seg-free" style="width:100%">자유 시간</div>';
+    $('#hzW').innerHTML=T&&T.prepAt>end?`${esc(S.event.title)} 준비는 ${hm(T.prepAt)}부터`:'3시간 안에 고정 일정 없음';
+    return;
+  }
+  const a=pct(T.prepAt),b=pct(T.trAt),c=pct(T.st),d=pct(T.end),left=(T.prepAt-now)/60000;
+  const col=left<=5?'var(--cor)':left<=15?'var(--amb)':'var(--teal)';
+  const seg=(cls,w,txt,st='')=>w>0.2?`<div class="${cls}" style="width:${w}%;${st}">${w>9?esc(txt):''}</div>`:'';
+  bar.innerHTML=seg('seg-free',a,left>0?Math.round(left)+'분 여유':'',`background:${col};color:${left<=15?'#1e242b':'#fff'}`)+seg('seg-prep',b-a,'준비 '+S.event.prep+'m')+seg('seg-tr',c-b,'이동 '+T.tr+'m')+seg('seg-ap',d-c,hm(T.st)+' '+S.event.title)+(d<100?`<div style="width:${100-d}%"></div>`:'');
+  $('#hzW').innerHTML=left>0?`<span class="${left<=15?'warn':''}"><b>${hm(T.prepAt)}</b>에 준비 시작</span>`:T.trAt>now?`<span class="warn">지금 준비할 시간이에요</span>`:T.st>now?`<span class="warn">지금 출발해야 해요</span>`:`<span>${esc(S.event.title)} 진행 중</span>`;
+}
+
+/* ---------- render: main ---------- */
+const cur=()=>S.task&&S.task.steps.find(s=>!s.done);
+function dur(s){return s<60?s+'초':s%60?Math.floor(s/60)+'분 '+s%60+'초':s/60+'분'}
+function drawMain(anim){
+  $('#vCnt').textContent=S.vault.length;
+  [...document.querySelectorAll('#en i')].forEach((i,k)=>i.classList.toggle('on',k<S.energy));
+  const m=$('#main'),st=cur();
+  if(!S.task||!st){
+    m.innerHTML=`<div class="empty"><h2>${S.task?'다 끝냈어요.':'지금 할 일 하나만 정해요'}</h2><p style="color:var(--mut);margin:0 0 18px">${S.task?'오늘 가장 어려운 시작을 해냈습니다. 다음 하나를 골라볼까요?':'떠오르는 할 일을 대충 적으면 2분짜리 행동으로 쪼개 드려요.'}</p><button class="go" id="newT">할 일 하나 정하기</button></div>`;
+    $('#newT').onclick=checkin;return;
+  }
+  const i=S.task.steps.indexOf(st),n=S.task.steps.length;
+  m.innerHTML=`<div class="proj"><b>${esc(S.task.title)}</b><span class="dots">${S.task.steps.map((s,k)=>`<i class="${s.done?'d':k===i?'c':''}"></i>`).join('')}</span></div>
+  <div class="card ${anim?'enter':''}" id="card">
+    ${S.task.quality?'<span class="badge">퀄리티 30% 허용 모드</span>':''}
+    <div class="act">${esc(st.t)}</div>
+    <div class="meta"><span>${i+1}/${n}단계 · 약 ${dur(st.s)}</span><button class="done" id="dn">다 했어요</button></div>
+  </div>
+  ${S.task.anchor?`<p class="hint" style="text-align:left">지난번에 남긴 메모: <b>${esc(S.task.anchor)}</b></p>`:''}
+  <button class="go" id="go"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3-1-3 0-6 1-9z"/></svg>딱 3분만 시동 걸기</button>
+  <button class="stuck" id="stk">지금 손이 안 잡혀요</button>
+  <p class="hint">끝낸 카드는 오른쪽으로 밀어도 돼요</p>`;
+  $('#go').onclick=()=>startTimer(180);
+  $('#stk').onclick=stuck;
+  $('#dn').onclick=e=>{e.stopPropagation();completeStep()};
+  swipe($('#card'));
+}
+function swipe(c){
+  let x0=null,dx=0;
+  c.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;x0=e.clientX;dx=0;c.classList.add('drag');c.setPointerCapture(e.pointerId)});
+  c.addEventListener('pointermove',e=>{if(x0===null)return;dx=Math.max(0,e.clientX-x0);c.style.transform=`translateX(${dx}px) rotate(${dx/30}deg)`});
+  const up=()=>{if(x0===null)return;x0=null;c.classList.remove('drag');if(dx>110){c.style.transform='translateX(120%) rotate(8deg)';setTimeout(completeStep,180)}else c.style.transform=''};
+  c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+}
+function completeStep(){
+  const st=cur();if(!st)return;st.done=true;st.at=Date.now();buzz([30,40,30]);
+  if(!cur()){S.vault=S.vault;log('TASK_COMPLETED');toast('과제 하나를 끝까지 해냈어요')}
+  save();drawMain(true);
+}
+
+/* ---------- sheets ---------- */
+const ov=$('#ov'),sh=$('#sh');
+function open(html){sh.innerHTML=html;ov.classList.add('on');const f=sh.querySelector('input,textarea,button');f&&f.focus()}
+function close(){ov.classList.remove('on')}
+ov.addEventListener('click',e=>{if(e.target===ov)close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+
+function checkin(){
+  const picks=S.vault.slice(0,4);
+  open(`<h3>${checkinDue?'새 하루예요. 딱 하나만 골라요':'오늘의 단 하나'}</h3><p class="sub">어제 못 한 건 보관함에 안전하게 있어요. 완벽한 계획 말고, 지금 손댈 하나만.</p>
+  <form id="ciF"><input id="ciIn" placeholder="예: 밀린 방 청소하고 빨래 돌리기" autocomplete="off" aria-label="할 일">
+  <div class="row"><button class="pri" id="ciGo">2분 행동으로 쪼개기</button></div></form>
+  ${picks.length?`<span class="lbl">또는 보관함에서 꺼내기</span>${picks.map(v=>`<button class="opt" data-id="${esc(v.id)}">${esc(v.kind==='task'?v.title:v.text)}<small>${v.kind==='task'?(v.vaulted?`보관함 ${v.vaulted}회 · `:'')+'할 일':'딴생각 메모'}</small></button>`).join('')}`:''}`);
+  checkinDue=false;
+  $('#ciF').onsubmit=async e=>{e.preventDefault();const v=$('#ciIn').value.trim();if(!v)return;await makeTask(v,$('#ciGo'))};
+  sh.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pull(b.dataset.id,b));
+}
+async function makeTask(title,btn,prev){
+  btn.disabled=true;btn.innerHTML='<span class="spin"></span> 쪼개는 중…';
+  const r=await split(title);
+  if(S.task&&cur()&&S.task.id!==prev)vaultTask(S.task);
+  S.task={id:uid(),title,quality:false,vaulted:prev?prev.vaulted||0:0,anchor:prev?prev.anchor||'':'',steps:r.steps};
+  save();close();drawMain(true);
+  toast(r.msg||(r.ai?'AI가 바로 할 수 있는 크기로 쪼갰어요':'기본 템플릿으로 쪼갰어요. 설정에서 API 키를 넣으면 AI가 쪼개요'));
+}
+function vaultTask(t){t.vaulted=(t.vaulted||0)+1;S.vault.unshift({id:uid(),kind:'task',title:t.title,steps:t.steps,anchor:t.anchor,vaulted:t.vaulted,at:Date.now()})}
+async function pull(id,btn){
+  const v=S.vault.find(x=>x.id===id);if(!v)return;
+  S.vault=S.vault.filter(x=>x.id!==id);
+  if(v.kind==='task'&&v.steps&&v.steps.some(s=>!s.done)){if(S.task&&cur())vaultTask(S.task);S.task={id:uid(),title:v.title,quality:false,vaulted:v.vaulted,anchor:v.anchor||'',steps:v.steps};save();close();drawMain(true)}
+  else await makeTask(v.kind==='task'?v.title:v.text,btn,v);
+}
+
+function vault(){
+  const L=S.logs,c=t=>L.filter(l=>l.type===t&&new Date(l.at).toDateString()===new Date().toDateString()).length;
+  open(`<h3>보관함</h3><p class="sub">여기 있는 건 잊어도 되는 것들이에요. 필요할 때 꺼내면 돼요.</p>
+  <div class="stat"><span><b>${c('IGNITION_STARTED')}</b>오늘 시동</span><span><b>${c('EXTENDED_FLOW')}</b>몰입 연장</span><span><b>${c('TASK_COMPLETED')}</b>끝낸 과제</span></div>
+  ${S.vault.length?`<ul class="vl">${S.vault.map(v=>`<li><span>${esc(v.kind==='task'?v.title:v.text)}<br><small>${v.kind==='task'?'할 일'+(v.vaulted?` · ${v.vaulted}번 미뤄짐, 괜찮아요`:''):'딴생각'}</small></span><button data-p="${esc(v.id)}">꺼내기</button><button data-d="${esc(v.id)}" aria-label="삭제">지우기</button></li>`).join('')}</ul>`:'<p class="say">비어 있어요. 딴생각이 떠오르면 아래 칸에 던져두세요.</p>'}
+  <div class="row"><button class="sec" id="vC">닫기</button>${S.task&&cur()?'<button class="sec" id="vT">지금 할 일도 넣어두기</button>':''}</div>`);
+  sh.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>pull(b.dataset.p,b));
+  sh.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{S.vault=S.vault.filter(x=>x.id!==b.dataset.d);save();drawMain();vault()});
+  $('#vC').onclick=close;
+  const vt=$('#vT');if(vt)vt.onclick=()=>{vaultTask(S.task);S.task=null;save();close();drawMain()};
+}
+
+function editEvent(){
+  const e=S.event||{title:'',time:'',transit:20,prep:15,dur:60};
+  open(`<h3>고정 일정</h3><p class="sub">이동 시간에 시간 오차 계수 ${S.alpha}를 곱하고 준비 시간을 더해 거꾸로 계산해요.</p>
+  <form id="evF"><label class="lbl" for="evT">일정 이름</label><input id="evT" value="${esc(e.title)}" placeholder="예: 치과">
+  <label class="lbl" for="evH">시작 시각</label><input id="evH" type="time" value="${esc(e.time)}">
+  <div class="g3"><div><label class="lbl" for="evP">준비(분)</label><input id="evP" type="number" min="0" inputmode="numeric" value="${e.prep}"></div><div><label class="lbl" for="evM">이동(분)</label><input id="evM" type="number" min="0" inputmode="numeric" value="${e.transit}"></div><div><label class="lbl" for="evD">일정(분)</label><input id="evD" type="number" min="5" inputmode="numeric" value="${e.dur}"></div></div>
+  <p class="say" id="evX"></p>
+  <div class="row"><button class="pri">저장</button>${S.event?'<button type="button" class="sec" id="evR">일정 지우기</button>':''}</div></form>`);
+  const calc=()=>{const h=$('#evH').value;if(!h){$('#evX').textContent='시각을 넣으면 출발 마지노선을 계산해요.';return}const[a,b]=h.split(':').map(Number),t=a*60+b-Math.round((+$('#evM').value||0)*S.alpha),p=t-(+$('#evP').value||0),f=x=>pad((Math.floor(x/60)+24)%24)+':'+pad((x%60+60)%60);$('#evX').textContent=`출발 마지노선 ${f(t)} · 준비 시작 ${f(p)}. 이 묶음은 쪼갤 수 없어요.`};
+  sh.querySelectorAll('input').forEach(i=>i.oninput=calc);calc();
+  $('#evF').onsubmit=ev=>{ev.preventDefault();if(!$('#evH').value)return;S.event={title:$('#evT').value.trim()||'일정',time:$('#evH').value,prep:+$('#evP').value||0,transit:+$('#evM').value||0,dur:+$('#evD').value||30};save();close();drawHz()};
+  const r=$('#evR');if(r)r.onclick=()=>{S.event=null;save();close();drawHz()};
+}
+
+/* ---------- CBT stuck modal ---------- */
+const REASONS=[
+  ['AMBIGUITY','어디서부터 할지 막막해요','막막함은 게으름이 아니라 뇌가 다음 행동을 구체적으로 그리지 못해서 생기는 자연스러운 신호예요. 더 작게 쪼개볼까요?','30초짜리로 쪼개기'],
+  ['PERFECTIONISM','완벽하게 해야 할 것 같아 부담돼요','완벽주의는 뇌가 실패를 피하려고 만든 정교한 핑계일 수 있어요. 오늘은 엉망인 초안을 만드는 날로 정해볼까요?','30%만 하기로 하고 시작'],
+  ['FATIGUE','에너지가 완전히 방전됐어요','배터리가 0%일 때 억지로 시동을 걸면 엔진이 고장 나요. 오늘은 회복을 고르는 게 가장 합리적인 결정이에요.','내일로 넘기고 20분 쉬기'],
+  ['BOREDOM','너무 지루해서 몸이 비틀려요','ADHD 뇌는 지루함을 몸의 불편처럼 느껴요. 도파민을 먼저 채우고 시간을 줄여서 가볍게 들어가 봐요.','환경 바꾸고 2분만 시작']];
+function stuck(){
+  open(`<h3>괜찮아요. 무엇이 제일 가까워요?</h3><p class="sub">고르기만 하면 다음은 앱이 할게요.</p>${REASONS.map((r,i)=>`<button class="opt" data-i="${i}">${r[1]}</button>`).join('')}`);
+  sh.querySelectorAll('.opt').forEach(b=>b.onclick=()=>reason(+b.dataset.i));
+}
+function reason(i){
+  const r=REASONS[i];log('CBT_STUCK_MODAL',r[0]);
+  open(`<h3>${r[1]}</h3><div class="say">${r[2]}</div>${i===3?['물 한 잔 떠오기','좋아하는 음악 틀기','자리 옮기기 (카페, 거실, 서서 하기)','타이머 2분으로 줄이기'].map((t,k)=>`<label class="ck"><input type="checkbox" ${k===3?'checked disabled':''}> ${t}</label>`).join(''):''}<div class="row"><button class="pri" id="rGo">${r[3]}</button><button class="sec" id="rNo">돌아가기</button></div>`);
+  $('#rNo').onclick=close;
+  $('#rGo').onclick=async()=>{
+    const b=$('#rGo');
+    if(i===0){b.disabled=true;b.innerHTML='<span class="spin"></span> 더 작게 쪼개는 중…';const st=cur();
+      let micro='의자에 앉아 필요한 화면이나 물건을 눈앞에 두기';
+      const res=await split(st.t,'이 한 단계를 30초 안에 끝나는 아주 작은 물리적 행동 2개로만 쪼개세요. duration_seconds는 30.');
+      const add=res.steps.slice(0,2).map(s=>({t:s.t,s:30,done:false}));
+      if(!res.ai)add.splice(0,2,{t:micro,s:30,done:false});
+      S.task.steps.splice(S.task.steps.indexOf(st),0,...add);save();close();drawMain(true);toast(res.ai?'30초짜리로 쪼갰어요':(res.msg||'30초짜리 첫 동작을 넣었어요'))}
+    else if(i===1){S.task.quality=true;save();close();drawMain();startTimer(180)}
+    else if(i===2){vaultTask(S.task);S.task=null;save();close();drawMain();startRest(20,'죄책감 없는 휴식','쉬는 것도 계획의 일부예요. 할 일은 보관함에 안전하게 있어요.')}
+    else{close();startTimer(120)}
+  };
+}
+
+/* ---------- timer state machine ---------- */
+const tm=$('#tm'),arc=$('#arc'),C=553;
+let T=null,tick=null;
+const speed=()=>$('#fast').checked?30:1;
+const mmss=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600);return(h?h+':'+pad(Math.floor(s/60)%60):Math.floor(s/60))+':'+pad(s%60)};
+function run(){clearInterval(tick);T.last=Date.now();tick=setInterval(step,250);step()}
+function stopTimer(){clearInterval(tick);T=null;tm.classList.remove('on');$('#anc').classList.remove('on');drawMain()}
+function btns(h){$('#tBtns').innerHTML=h}
+function startTimer(sec,resumed){
+  const st=cur();if(!st)return;
+  T={ph:'ignite',len:sec,el:0,flow:0,ms:0,step:st};if(!resumed)log('IGNITION_STARTED');
+  tm.classList.add('on');$('#tNow').textContent=st.t;$('#tSt').textContent=S.task.quality?'퀄리티 30% 허용 모드':'점화 구간';
+  $('#tCap').textContent='3분만 버티면 뇌의 시동이 걸려요. 잘할 필요 없어요.';$('#ms').innerHTML='';
+  arc.setAttribute('stroke','#E76F51');
+  btns('<button class="sec" id="tX">그만두기</button>');$('#tX').onclick=stopTimer;run();
+}
+function startRest(min,label,cap){
+  T={ph:'rest',len:min*60,el:0,label,cap};tm.classList.add('on');$('#tNow').textContent=label;$('#tSt').textContent='';$('#tCap').textContent=cap;$('#ms').innerHTML='';
+  arc.setAttribute('stroke','#2A9D8F');btns('<button class="sec" id="tX">지금 돌아가기</button>');$('#tX').onclick=stopTimer;run();
+}
+function step(){
+  if(!T)return;const n=Date.now(),dt=(n-T.last)/1000*speed();T.last=n;T.el+=dt;
+  if(T.ph==='ignite'||T.ph==='rest'){
+    const left=T.len-T.el;arc.setAttribute('stroke-dashoffset',String(C*(1-Math.max(0,left)/T.len)));
+    $('#tNum').innerHTML=mmss(left)+`<small>${T.ph==='rest'?'쉬는 중':'남음'}</small>`;
+    if(left<=0){clearInterval(tick);buzz([120,120,120]);T.ph==='rest'?restDone():decide()}
+  }else if(T.ph==='flow'){
+    T.flow+=dt;const f=T.flow,m=Math.floor(f/900);
+    arc.setAttribute('stroke-dashoffset',String(C*(1-(f%900)/900)));
+    $('#tNum').innerHTML=mmss(f)+'<small>몰입 누적</small>';
+    if(m!==T.ms){T.ms=m;buzz(60)}
+    $('#ms').innerHTML=[1,2,3,4,5,6].map(k=>`<span class="${m>=k?'on':''}">${k*15}분</span>`).join('');
+    if(f>=T.brk&&!$('#anc').classList.contains('on')){log('HYPERFOCUS_BREAK');buzz([200,100,200]);$('#ancIn').value=S.task?S.task.anchor||'':'';$('#anc').classList.add('on')}
+  }
+}
+function decide(){
+  T.ph='decide';$('#tNum').innerHTML='3:00<small>시동 완료</small>';arc.setAttribute('stroke-dashoffset','0');
+  $('#tSt').textContent='여기가 분기점이에요';$('#tCap').textContent='어느 쪽을 골라도 오늘은 성공이에요.';
+  btns('<button class="pri" id="tS">충분해요! 여기서 멈추기</button><button class="hot" id="tF">탄력 붙었어요! 이어가기</button>');
+  $('#tS').onclick=()=>{log('STOPPED_AT_3MIN');reward()};
+  $('#tF').onclick=()=>goFlow(false);
+}
+function goFlow(resumed){
+  if(!resumed)log('EXTENDED_FLOW');T.ph='flow';T.flow=0;T.ms=0;T.brk=90*60;arc.setAttribute('stroke','#E9C46A');$('#tSt').textContent='몰입 누적 모드';$('#tCap').textContent='15분마다 표시돼요. 90분이 되면 쉬어가라고 알려드릴게요.';
+  btns('<button class="pri" id="tD">이 단계 끝! 마무리</button><button class="sec" id="tP">여기서 멈추기</button>');$('#tD').onclick=reward;$('#tP').onclick=stopTimer;run();
+}
+// keep the running timer if iOS closes the app in the background
+function persist(){
+  S.timer=T&&T.ph!=='reward'?{ph:T.ph,len:T.len,el:T.el,flow:T.flow||0,ms:T.ms||0,brk:T.brk||0,stepT:T.step?T.step.t:'',label:T.label||'',cap:T.cap||'',at:Date.now()}:null;save();
+}
+function resume(){
+  const R=S.timer;S.timer=null;save();if(!R)return;
+  const add=Math.max(0,(Date.now()-R.at)/1000);
+  if(R.ph==='rest'){startRest(R.len/60,R.label,R.cap);T.el=R.el+add;return}
+  const st=cur();if(!st||st.t!==R.stepT)return;
+  startTimer(R.len,true);
+  if(R.ph==='ignite')T.el=R.el+add;
+  else if(R.ph==='decide'){clearInterval(tick);T.el=R.len;decide()}
+  else if(R.ph==='flow'){clearInterval(tick);T.el=R.len;decide();goFlow(true);T.flow=R.flow+add;T.ms=R.ms;T.brk=R.brk}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)persist()});
+addEventListener('pagehide',persist);
+function reward(){
+  clearInterval(tick);const st=T&&T.step;if(T)T.ph='reward';if(st&&!st.done){st.done=true;st.at=Date.now()}
+  if(S.task&&!cur())log('TASK_COMPLETED');save();
+  $('#anc').classList.remove('on');$('#tNum').innerHTML='<svg class="spark" viewBox="0 0 24 24" fill="#E9C46A" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3-1-3 0-6 1-9z"/></svg>';arc.setAttribute('stroke-dashoffset','0');arc.setAttribute('stroke','#E9C46A');
+  $('#tSt').textContent='';$('#tCap').innerHTML='<div class="reward"><h2>오늘 가장 어려운 \'시작하기\'를 해냈습니다!</h2></div>';$('#ms').innerHTML='';
+  btns('<button class="pri" id="tN">다음 카드 보기</button>');$('#tN').onclick=()=>{stopTimer();drawMain(true)};buzz([40,60,40,60,80]);
+}
+function restDone(){$('#tNum').innerHTML='0:00<small>다 쉬었어요</small>';$('#tCap').textContent='천천히 돌아와요. 다음 카드는 아주 작게 준비돼 있어요.';btns('<button class="pri" id="tB">돌아가기</button>');$('#tB').onclick=stopTimer}
+$('#ancGo').onclick=()=>{if(S.task){S.task.anchor=$('#ancIn').value.trim();save()}$('#anc').classList.remove('on');T=null;startRest(5,'물 마시기','맥락은 저장됐어요. 돌아오면 그 한 줄부터 시작해요.')};
+$('#ancNo').onclick=()=>{$('#anc').classList.remove('on');T.brk+=30*60};
+
+/* ---------- top bar, horizon, dump ---------- */
+$('#vBtn').onclick=vault;$('#hz').onclick=editEvent;
+$('#eBtn').onclick=()=>{S.energy=S.energy%3+1;save();drawMain();toast(['에너지 낮음: 더 작게 쪼갤게요','에너지 보통','에너지 충분'][S.energy-1])};
+$('#dump').onsubmit=e=>{e.preventDefault();const v=$('#dIn').value.trim();if(!v)return;S.vault.unshift({id:uid(),kind:'thought',text:v,at:Date.now()});$('#dIn').value='';save();drawMain();toast('보관함에 넣었어요. 이제 잊어도 돼요')};
+
+/* ---------- settings: API key, time bias, backup ---------- */
+function settings(){
+  const k=getKey();
+  open(`<h3>설정</h3>
+  <label class="lbl" for="kIn">Claude API 키 (AI로 쪼개기)</label>
+  <input id="kIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-..." value="${esc(k)}">
+  <p class="note">키는 이 기기 안에만 저장되고, 할 일을 쪼갤 때 Anthropic으로만 보내져요. 키는 <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>에서 만들 수 있고, 쓴 만큼 요금이 나가요. 키가 없으면 기본 템플릿으로 쪼개요.</p>
+  <p class="note" id="kMsg">${k?'<span class="ok">키가 저장돼 있어요</span>':'저장된 키 없음'}</p>
+  <div class="row"><button class="pri" id="kSave">저장</button><button class="sec" id="kTest">연결 확인</button>${k?'<button class="sec" id="kDel">키 지우기</button>':''}</div>
+  <label class="lbl" for="aIn">시간 오차 계수 (이동 시간에 곱해요)</label>
+  <input id="aIn" type="number" step="0.1" min="1" max="3" inputmode="decimal" value="${S.alpha}">
+  <span class="lbl">백업</span>
+  <p class="note" style="margin-top:0">할 일과 기록은 이 휴대폰에만 저장돼요. 가끔 복사해서 메모앱에 붙여두면 안전해요.</p>
+  <div class="row"><button class="sec" id="bCopy">백업 복사</button><button class="sec" id="bLoad">백업 붙여넣기</button></div>
+  <textarea id="bTxt" rows="3" hidden aria-label="백업 데이터" style="margin-top:8px"></textarea>
+  <div class="row"><button class="sec" id="sClose">닫기</button></div>`);
+  const msg=(h)=>{$('#kMsg').innerHTML=h};
+  $('#kSave').onclick=()=>{setKey($('#kIn').value.trim());msg($('#kIn').value.trim()?'<span class="ok">저장했어요</span>':'키를 지웠어요')};
+  $('#kTest').onclick=async()=>{const v=$('#kIn').value.trim();if(!v){msg('<span class="bad">키를 먼저 넣어 주세요</span>');return}setKey(v);msg('<span class="spin"></span> 확인 중…');
+    try{await askClaude('Reply with the single word OK.','ping');msg('<span class="ok">연결됐어요. 이제 AI가 쪼개요</span>')}catch(e){msg('<span class="bad">'+esc(aiError(e))+'</span>')}};
+  const d=$('#kDel');if(d)d.onclick=()=>{setKey('');settings()};
+  $('#aIn').onchange=()=>{const a=parseFloat($('#aIn').value);if(a>=1&&a<=3){S.alpha=Math.round(a*10)/10;save();drawHz()}};
+  $('#bCopy').onclick=async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);toast('백업을 복사했어요')}catch(e){const b=$('#bTxt');b.hidden=false;b.value=t;b.select();toast('아래 글자를 길게 눌러 복사해 주세요')}};
+  $('#bLoad').onclick=()=>{const b=$('#bTxt');if(b.hidden){b.hidden=false;b.value='';b.placeholder='복사해 둔 백업을 여기에 붙여넣고 다시 누르세요';b.focus();return}
+    try{const n=JSON.parse(b.value);if(!n||!Array.isArray(n.vault))throw 0;S=n;S.timer=null;save();close();drawHz();drawMain();toast('백업을 불러왔어요')}catch(e){toast('백업 형식이 아니에요')}};
+  $('#sClose').onclick=close;
+}
+$('#sBtn').onclick=settings;
+
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+drawHz();drawMain();setInterval(drawHz,15000);
+if(S.timer)resume();
+else if(checkinDue||!S.task)setTimeout(checkin,300);
+}
+</script>
+</body>
