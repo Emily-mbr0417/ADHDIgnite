@@ -104,6 +104,9 @@ main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:22
 .vl li small{color:var(--mut);font-size:13px;white-space:nowrap}
 .vl button{padding:0 10px;font-size:14px;font-weight:600;background:var(--surf);flex:none}
 .lbl{font-size:14px;color:var(--mut);margin:14px 0 4px;display:block}
+.seg{display:flex;gap:4px;background:var(--surf);border-radius:14px;padding:4px}
+.seg button{flex:1;font-weight:500;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .stat{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-top:6px}
 .stat b{color:var(--ink);font-size:18px;margin-right:2px}
@@ -379,17 +382,39 @@ function vault(){
   const vt=$('#vT');if(vt)vt.onclick=()=>{vaultTask(S.task);S.task=null;save();close();drawMain()};
 }
 
+// minutes of day <-> "HH:MM"
+const toMin=h=>{const[a,b]=h.split(':').map(Number);return a*60+b};
+const fmtMin=x=>pad((Math.floor(x/60)%24+24)%24)+':'+pad((x%60+60)%60);
 function editEvent(){
   const e=S.event||{title:'',time:'',transit:20,prep:15,dur:60};
+  let mode=e.mode==='end'?'end':'start';
+  const endV=e.end||(e.time?fmtMin(toMin(e.time)+(e.dur||0)):'');
   open(`<h3>고정 일정</h3><p class="sub">이동 시간에 시간 오차 계수 ${S.alpha}를 곱하고 준비 시간을 더해 거꾸로 계산해요.</p>
   <form id="evF"><label class="lbl" for="evT">일정 이름</label><input id="evT" value="${esc(e.title)}" placeholder="예: 치과">
-  <label class="lbl" for="evH">시작 시각</label><input id="evH" type="time" value="${esc(e.time)}">
+  <span class="lbl" id="evML">어느 시각을 알고 있나요?</span>
+  <div class="seg" role="group" aria-labelledby="evML"><button type="button" id="mS">시작 시각</button><button type="button" id="mE">완료 시각</button></div>
+  <div id="wS"><label class="lbl" for="evH">시작 시각</label><input id="evH" type="time" value="${esc(e.time)}"></div>
+  <div id="wE"><label class="lbl" for="evE">완료 시각</label><input id="evE" type="time" value="${esc(endV)}"></div>
   <div class="g3"><div><label class="lbl" for="evP">준비(분)</label><input id="evP" type="number" min="0" inputmode="numeric" value="${e.prep}"></div><div><label class="lbl" for="evM">이동(분)</label><input id="evM" type="number" min="0" inputmode="numeric" value="${e.transit}"></div><div><label class="lbl" for="evD">일정(분)</label><input id="evD" type="number" min="5" inputmode="numeric" value="${e.dur}"></div></div>
   <p class="say" id="evX"></p>
   <div class="row"><button class="pri">저장</button>${S.event?'<button type="button" class="sec" id="evR">일정 지우기</button>':''}</div></form>`);
-  const calc=()=>{const h=$('#evH').value;if(!h){$('#evX').textContent='시각을 넣으면 출발 마지노선을 계산해요.';return}const[a,b]=h.split(':').map(Number),t=a*60+b-Math.round((+$('#evM').value||0)*S.alpha),p=t-(+$('#evP').value||0),f=x=>pad((Math.floor(x/60)+24)%24)+':'+pad((x%60+60)%60);$('#evX').textContent=`출발 마지노선 ${f(t)} · 준비 시작 ${f(p)}. 이 묶음은 쪼갤 수 없어요.`};
-  sh.querySelectorAll('input').forEach(i=>i.oninput=calc);calc();
-  $('#evF').onsubmit=ev=>{ev.preventDefault();if(!$('#evH').value)return;S.event={title:$('#evT').value.trim()||'일정',time:$('#evH').value,prep:+$('#evP').value||0,transit:+$('#evM').value||0,dur:+$('#evD').value||30};save();close();drawHz()};
+  // start time in minutes from whichever field the mode uses (null if empty)
+  const startMin=()=>{const dur=+$('#evD').value||0;
+    if(mode==='end'){const v=$('#evE').value;return v?toMin(v)-dur:null}
+    const v=$('#evH').value;return v?toMin(v):null};
+  const calc=()=>{
+    const s=startMin(),out=$('#evX');
+    if(s===null){out.textContent=(mode==='end'?'완료 시각':'시작 시각')+'을 넣으면 출발 마지노선을 계산해요.';return}
+    const dur=+$('#evD').value||0,t=s-Math.round((+$('#evM').value||0)*S.alpha),p=t-(+$('#evP').value||0);
+    const span=mode==='end'?`시작 ${fmtMin(s)} (완료 ${$('#evE').value}에서 ${dur}분 거꾸로)`:`완료 ${fmtMin(s+dur)}`;
+    out.innerHTML=`${esc(span)}<br><b>출발 마지노선 ${fmtMin(t)}</b> · <b>준비 시작 ${fmtMin(p)}</b><br>이 묶음은 쪼갤 수 없어요.`;
+  };
+  const setMode=m=>{mode=m;$('#mS').setAttribute('aria-pressed',m==='start');$('#mE').setAttribute('aria-pressed',m==='end');$('#wS').hidden=m!=='start';$('#wE').hidden=m!=='end';calc()};
+  $('#mS').onclick=()=>setMode('start');$('#mE').onclick=()=>setMode('end');
+  sh.querySelectorAll('input').forEach(i=>i.oninput=calc);setMode(mode);
+  $('#evF').onsubmit=ev=>{ev.preventDefault();const s=startMin();if(s===null){(mode==='end'?$('#evE'):$('#evH')).focus();return}
+    const dur=+$('#evD').value||30;
+    S.event={title:$('#evT').value.trim()||'일정',time:fmtMin(s),end:fmtMin(s+dur),mode,prep:+$('#evP').value||0,transit:+$('#evM').value||0,dur};save();close();drawHz()};
   const r=$('#evR');if(r)r.onclick=()=>{S.event=null;save();close();drawHz()};
 }
 

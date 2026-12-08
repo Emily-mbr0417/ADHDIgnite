@@ -1,6 +1,6 @@
 // 점화 IGNITE service worker: works offline after the first visit.
 // Bump VERSION whenever you upload changed files so phones pick up the new version.
-const VERSION = 'ignite-v1';
+const VERSION = 'ignite-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
